@@ -163,7 +163,7 @@ export class VmsPage extends CruResourcePo {
 
   clickVMBackupAction(name: string, backupName: string) {
     this.clickAction(name, 'Take Backup');
-    cy.get('.modal-container .card-title').find('h4').contains('Add Backup');
+    cy.get('.modal-container .card-title').contains('Add Backup');
 
     new LabeledInputPo('.modal-container .labeled-input', `:contains("Name")`).input(backupName)
     cy.get('.modal-container button').contains('Create').click();
@@ -353,6 +353,22 @@ export class VmsPage extends CruResourcePo {
         expect(detailNode).to.eq(expectedNode);
       });
     });
+  }
+
+  /**
+   * Get the node a VM is running on from the list, retrying until the Node cell is populated
+   * (it renders empty right after the list is reloaded)
+   * @param vmName - The name of the virtual machine
+   */
+  public getVmNodeName(vmName: string): Cypress.Chainable<string> {
+    return cy.contains('tr', vmName)
+      .find('td')
+      .eq(7) // Node column
+      .should(($td) => {
+        expect($td.text().trim(), 'VM node name').to.not.be.empty;
+      })
+      .invoke('text')
+      .then((text) => text.trim());
   }
 
   /**
