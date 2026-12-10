@@ -300,7 +300,13 @@ export class VmsPage extends CruResourcePo {
         }
 
         networks.map((n, idx) => {
-          this.network().select({ option: n?.network, index: idx })
+          // The selected option is not listed in the dropdown (e.g. the default management network)
+          this.network().self().eq(idx).then(($select) => {
+            if (n?.network && $select.find('.vs__selected').text().includes(n.network)) {
+              return;
+            }
+            this.network().select({ option: n?.network, index: idx });
+          });
         })
       })
     }
@@ -520,11 +526,18 @@ export class VmsPage extends CruResourcePo {
 
     cy.wrap(volumeIndexArray).each((index: number) => {
       cy.wait(2000);
-      cy.get('.info-box').eq(index).contains('Detach Volume').click();
-      cy.intercept('POST', `/v1/harvester/${this.realType}s/${namespace}/${vmName}*`).as('unplug');
-      cy.get('.modal-container .card-container').contains('Apply').click();
-      cy.wait('@unplug').then(res => {
-        expect(res.response?.statusCode, `${this.type} unplug Volume`).to.be.oneOf([200, 204]);
+      cy.get('.info-box').its('length').then((count: number) => {
+        cy.get('.info-box').eq(index).contains('Detach Volume').click();
+        cy.intercept('POST', `/v1/harvester/${this.realType}s/${namespace}/${vmName}*`).as('unplug');
+        cy.get('.modal-container .card-container').contains('Apply').click();
+        cy.wait('@unplug').then(res => {
+          expect(res.response?.statusCode, `${this.type} unplug Volume`).to.be.oneOf([200, 204]);
+        })
+        // The detail page does not refresh its volume list after a detach; reload so the
+        // detached volume drops out before the next one is picked by index
+        cy.reload();
+        cy.get('[data-testid="disks"]').click();
+        cy.get('.info-box').should('have.length', count - 1);
       })
     })
   }
