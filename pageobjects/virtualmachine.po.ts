@@ -302,7 +302,11 @@ export class VmsPage extends CruResourcePo {
         networks.map((n, idx) => {
           // The selected option is not listed in the dropdown (e.g. the default management network)
           this.network().self().eq(idx).then(($select) => {
-            if (n?.network && $select.find('.vs__selected').text().includes(n.network)) {
+            // Exact match on the name, ignoring any "namespace/" prefix, so "vlan1" never matches "vlan10"
+            const baseName = (s: string) => s.trim().split('/').pop();
+            const selected = baseName($select.find('.vs__selected').text());
+
+            if (n?.network && selected === baseName(n.network)) {
               return;
             }
             this.network().select({ option: n?.network, index: idx });
